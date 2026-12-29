@@ -6,6 +6,7 @@
   <title>readme-replay · Replay Studio</title>
   <style>
     :root {
+      --header-offset: 72px;
       --bg: #faf9f7;
       --surface: #ffffff;
       --ink: #0f172a;
@@ -19,7 +20,10 @@
       --code-ink: #e6edf3;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-offset) + 16px);
+    }
     body {
       margin: 0;
       font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -84,6 +88,7 @@
       letter-spacing: -0.035em;
     }
     .lead { max-width: 66ch; color: var(--muted); font-size: 1.06rem; margin: 0 0 22px; }
+    main[id], section[id], .panel[id] { scroll-margin-top: calc(var(--header-offset) + 16px); }
     .panel {
       background: var(--surface);
       border: 1px solid var(--line);
@@ -91,7 +96,6 @@
       padding: 20px;
       margin-top: 28px;
       min-width: 0;
-      scroll-margin-top: 120px;
     }
     .media-grid {
       display: grid;
@@ -159,6 +163,39 @@
       align-items: center;
       gap: 8px;
       font: 13px/1.4 ui-monospace, Menlo, monospace;
+      min-width: 0;
+    }
+    .step-text {
+      min-width: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    .step-remove {
+      flex-shrink: 0;
+      white-space: nowrap;
+      min-height: 36px;
+      padding: 4px 12px;
+    }
+    .media-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-compact {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .copy-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .copy-status {
+      font-size: 12px;
+      color: var(--muted);
       overflow-wrap: anywhere;
     }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -191,9 +228,6 @@
     @media (max-width: 860px) {
       .media-grid, .builder-grid, .row-2 { grid-template-columns: minmax(0, 1fr); }
     }
-    @media (max-width: 600px) {
-      .panel { scroll-margin-top: 176px; }
-    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -221,8 +255,14 @@
       <h2 id="outputs-heading" style="margin:0 0 14px;font-size:1.25rem;" data-i18n="outputsHeading">Real recorded outputs</h2>
       <div class="media-grid">
         <div class="media-card">
-          <div class="media-bar"><span>assets/demo.gif</span><span class="pill">155.5 KB / 500 KB</span></div>
-          <img src="./assets/demo.gif" alt="Recorded demo GIF using Playwright virtual clock and cursor ripple">
+          <div class="media-bar">
+            <span>assets/demo.gif</span>
+            <span class="media-bar-right">
+              <span class="pill">155.5 KB / 500 KB</span>
+              <button class="btn btn-compact" id="gif-toggle" type="button">Show still</button>
+            </span>
+          </div>
+          <img id="demo-gif" src="./assets/demo.gif" alt="Recorded demo GIF using Playwright virtual clock and cursor ripple">
         </div>
         <div class="media-card">
           <div class="media-bar"><span>assets/launch.mp4</span><span class="pill">112.1 KB · H.264</span></div>
@@ -302,9 +342,12 @@
               <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="ci">CI YAML</button>
               <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="cmd">CLI</button>
             </div>
-            <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+            <div class="copy-group">
+              <span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
+              <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+            </div>
           </div>
-          <pre id="out-code"></pre>
+          <pre id="out-code" tabindex="-1"></pre>
         </div>
       </div>
     </section>
@@ -343,6 +386,10 @@
         btnAdd: '+ Add step to replay',
         copy: 'Copy',
         copied: 'Copied',
+        manualCopy: 'Select & copy',
+        copyBlocked: 'Clipboard blocked — text selected, press Ctrl/Cmd+C',
+        playGif: 'Play GIF',
+        showStill: 'Show still',
         driftHeading: 'Catch renamed selectors in CI',
         driftLead: 'When #btn-cli gets renamed to #btn-filter-cli without updating replay.json, check exits 1 and names the exact step.',
         langBtn: '中文',
@@ -368,6 +415,10 @@
         btnAdd: '+ 添加到步骤列表',
         copy: '复制',
         copied: '已复制',
+        manualCopy: '手动复制',
+        copyBlocked: '无法自动写入剪贴板，已选中内容，请手动复制',
+        playGif: '播放动图',
+        showStill: '显示静帧',
         driftHeading: '在 CI 里拦下按钮改名与演示失效',
         driftLead: '把 #btn-cli 改成 #btn-filter-cli 却没更新 replay.json 时，check 会退出码 1 并报出第几步失效。',
         langBtn: 'EN',
@@ -375,13 +426,69 @@
       }
     };
 
-    let lang = 'en';
+    const langParam = new URLSearchParams(location.search).get('lang');
+    let lang = (langParam === 'zh' || langParam === 'en')
+      ? langParam
+      : ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
     let activeTab = 'spec';
+    let copyResetTimer = null;
+    const reducedMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    let showingGif = !reducedMotionQuery.matches;
     const steps = [
       { action: 'assertVisible', selector: 'main' },
       { action: 'caption', text: 'Deterministic virtual clock' },
       { action: 'capture', frames: 8 }
     ];
+
+    function syncHeaderOffset() {
+      const header = document.querySelector('header');
+      if (!header) return;
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      if (height > 0) {
+        document.documentElement.style.setProperty('--header-offset', `${height}px`);
+      }
+    }
+
+    function ensureHashVisible() {
+      if (!location.hash) return;
+      const header = document.querySelector('header');
+      if (!header) return;
+      const headerBottom = header.getBoundingClientRect().bottom;
+      if (location.hash === '#top') {
+        const h1 = document.querySelector('h1');
+        if (h1 && h1.getBoundingClientRect().top < headerBottom) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        return;
+      }
+      const target = document.getElementById(location.hash.slice(1));
+      if (target && target.getBoundingClientRect().top < headerBottom) {
+        target.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
+    }
+
+    function clearCopyFeedback() {
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
+      const btn = document.getElementById('copy-btn');
+      const status = document.getElementById('copy-status');
+      if (btn) btn.textContent = I18N[lang].copy;
+      if (status) status.textContent = '';
+    }
+
+    function renderGifState() {
+      const img = document.getElementById('demo-gif');
+      const toggle = document.getElementById('gif-toggle');
+      const dict = I18N[lang];
+      img.src = showingGif ? './assets/demo.gif' : './assets/cover.png';
+      img.alt = showingGif
+        ? 'Recorded demo GIF using Playwright virtual clock and cursor ripple'
+        : 'Static poster frame of the recorded demo (click Play GIF to animate)';
+      toggle.textContent = showingGif ? dict.showStill : dict.playGif;
+      toggle.setAttribute('aria-pressed', String(!showingGif));
+    }
 
     function buildSpec() {
       const [width, height] = document.getElementById('spec-vp').value.split('x').map(Number);
@@ -417,32 +524,39 @@
       return `name: Demo Drift Gate\non: [pull_request]\njobs:\n  check-demo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: sudo apt-get update && sudo apt-get install -y ffmpeg\n      - run: npx readme-replay check replay.json --strict`;
     }
 
-    function renderSteps() {
+    function renderSteps(focusIndex = null) {
       const el = document.getElementById('step-list');
       el.innerHTML = '';
+      const removeBtns = [];
       steps.forEach((s, i) => {
         const row = document.createElement('div');
         row.className = 'step-item';
         const span = document.createElement('span');
+        span.className = 'step-text';
         span.textContent = `${i + 1}. ${JSON.stringify(s)}`;
         const rm = document.createElement('button');
         rm.type = 'button';
-        rm.className = 'btn';
-        rm.style.minHeight = '32px';
-        rm.style.padding = '4px 10px';
+        rm.className = 'btn step-remove';
         rm.textContent = I18N[lang].remove;
         rm.disabled = steps.length <= 1;
         rm.addEventListener('click', () => {
           steps.splice(i, 1);
-          renderAll();
+          const nextFocus = steps.length <= 1 ? 'add' : Math.min(i, steps.length - 1);
+          renderAll(nextFocus);
         });
         row.append(span, rm);
         el.appendChild(row);
+        removeBtns.push(rm);
       });
+      if (focusIndex === 'add') {
+        document.getElementById('add-step-btn').focus();
+      } else if (typeof focusIndex === 'number' && removeBtns[focusIndex] && !removeBtns[focusIndex].disabled) {
+        removeBtns[focusIndex].focus();
+      }
     }
 
-    function renderAll() {
-      renderSteps();
+    function renderAll(focusIndex = null) {
+      renderSteps(focusIndex);
       document.getElementById('out-code').textContent = currentCode();
       document.querySelectorAll('.tab').forEach((t) => {
         t.setAttribute('aria-selected', String(t.dataset.tab === activeTab));
@@ -456,11 +570,14 @@
         el.textContent = dict[el.dataset.i18n];
       });
       document.getElementById('lang-btn').textContent = dict.langBtn;
+      clearCopyFeedback();
+      renderGifState();
       renderAll();
+      syncHeaderOffset();
     }
 
     ['spec-name', 'spec-url', 'spec-vp', 'spec-budget', 'spec-fps', 'spec-width', 'spec-video', 'spec-strict']
-      .forEach((id) => document.getElementById(id).addEventListener('input', renderAll));
+      .forEach((id) => document.getElementById(id).addEventListener('input', () => renderAll()));
 
     document.getElementById('add-step-btn').addEventListener('click', () => {
       const action = document.getElementById('new-action').value;
@@ -471,9 +588,15 @@
       renderAll();
     });
 
+    document.getElementById('gif-toggle').addEventListener('click', () => {
+      showingGif = !showingGif;
+      renderGifState();
+    });
+
     document.querySelectorAll('.tab').forEach((t) => {
       t.addEventListener('click', () => {
         activeTab = t.dataset.tab;
+        clearCopyFeedback();
         renderAll();
       });
     });
@@ -485,12 +608,54 @@
 
     document.getElementById('copy-btn').addEventListener('click', async () => {
       const btn = document.getElementById('copy-btn');
-      try { await navigator.clipboard.writeText(currentCode()); } catch {}
-      btn.textContent = I18N[lang].copied;
-      setTimeout(() => { btn.textContent = I18N[lang].copy; }, 1400);
+      const status = document.getElementById('copy-status');
+      const pre = document.getElementById('out-code');
+      const text = currentCode();
+      const dict = I18N[lang];
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = dict.copied;
+          status.textContent = '';
+          copyResetTimer = setTimeout(() => {
+            btn.textContent = I18N[lang].copy;
+            copyResetTimer = null;
+          }, 1600);
+          return;
+        } catch {}
+      }
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      pre.focus({ preventScroll: true });
+      btn.textContent = dict.manualCopy;
+      status.textContent = dict.copyBlocked;
     });
 
     applyLang();
+    syncHeaderOffset();
+    ensureHashVisible();
+    window.addEventListener('resize', syncHeaderOffset);
+    window.addEventListener('hashchange', () => {
+      syncHeaderOffset();
+      ensureHashVisible();
+    });
+    window.addEventListener('load', () => {
+      syncHeaderOffset();
+      ensureHashVisible();
+    });
+    if (window.ResizeObserver) {
+      const header = document.querySelector('header');
+      if (header) new ResizeObserver(syncHeaderOffset).observe(header);
+    }
   </script>
 </body>
 </html>
