@@ -1,0 +1,32 @@
+{
+  "name": "readme-replay",
+  "url": "./demo-app.html",
+  "viewport": { "width": 980, "height": 580 },
+  "fps": 10,
+  "cursor": true,
+  "posterFrame": 2,
+  "output": {
+    "gif": "../assets/demo.gif",
+    "poster": "../assets/cover.png",
+    "video": "../assets/launch.mp4",
+    "width": 780,
+    "maxBytes": "500KB",
+    "autoFit": true,
+    "videoTitle": "readme-replay",
+    "videoSubtitle": "Virtual-clock Playwright demos · Zero dropped frames · CI size budgets"
+  },
+  "steps": [
+    { "action": "assertVisible", "selector": ".shell" },
+    { "action": "assertText", "selector": "#status", "includes": "Showing 6 tools" },
+    { "action": "caption", "text": "Deterministic virtual clock · 0 dropped frames" },
+    { "action": "capture", "frames": 8 },
+    { "action": "caption", "text": "Filter to CLI tools with virtual cursor & ripple" },
+    { "action": "click", "selector": "#btn-cli" },
+    { "action": "assertText", "selector": "#status", "includes": "Showing 3 tools" },
+    { "action": "capture", "frames": 8 },
+    { "action": "caption", "text": "Switch theme cleanly & keep GIF under 500 KB" },
+    { "action": "click", "selector": "#btn-theme" },
+    { "action": "assertText", "selector": "#status", "includes": "Midnight" },
+    { "action": "capture", "frames": 10 }
+  ]
+}

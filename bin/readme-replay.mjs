@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { encodeGifWithBudget, encodeLaunchVideo, encodeWebp } from '../src/encoder.mjs';
+import { buildMarkdownSnippet, updateReadmeBlock } from '../src/markdown.mjs';
+import { recordReplay } from '../src/recorder.mjs';
+import { formatBytes } from '../src/size.mjs';
+import { validateSpec } from '../src/spec.mjs';
+
+const VERSION = '0.1.0';
+const USAGE = `readme-replay v${VERSION}
+Deterministic virtual-clock Playwright demo recorder with GIF size budgets & optional launch MP4.
+
+Usage:
+  readme-replay record <spec.json> [--strict] [--video] [--webp] [--update-readme README.md] [--json]
+  readme-replay check <spec.json> [--strict] [--json]
+  readme-replay init [--out replay.json]
+  readme-replay demo [--video]
+  readme-replay --help | --version
+`;
+
+function parseArgs(argv) {
+  const command = argv[0];
+  const positionals = [];
+  const flags = {};
+  for (let i = 1; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('--')) {
+      positionals.push(token);
+      continue;
+    }
+    const key = token.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      flags[key] = true;
+    } else {
+      flags[key] = next;
+      i += 1;
+    }
+  }
+  return { command, positionals, flags };
+}
+
+async function runSpec(specPath, { checkOnly = false, strict = false, includeVideo = false, includeWebp = false, updateReadme = null }) {
+  const absSpec = resolve(specPath);
+  const baseDir = dirname(absSpec);
+  const spec = validateSpec(JSON.parse(readFileSync(absSpec, 'utf8')));
+  if (strict) spec.output.autoFit = false;
+
+  const framesDir = mkdtempSync(join(tmpdir(), 'readme-replay-frames-'));
+  const checkOut = checkOnly ? mkdtempSync(join(tmpdir(), 'readme-replay-check-')) : null;
+  try {
+    const { frameCount } = await recordReplay(spec, { baseDir, framesDir });
+    const gifPath = checkOnly ? join(checkOut, 'demo.gif') : resolve(baseDir, spec.output.gif);
+    const gif = encodeGifWithBudget({
+      framesDir,
+      fps: spec.fps,
+      width: spec.output.width,
+      outPath: gifPath,
+      maxBytes: spec.output.maxBytes,
+      autoFit: spec.output.autoFit,
+    });
+
+    let poster = null;
+    if (!checkOnly && spec.output.poster) {
+      const posterPath = resolve(baseDir, spec.output.poster);
+      mkdirSync(dirname(posterPath), { recursive: true });
+      const idx = Math.max(0, Math.min(frameCount - 1, spec.posterFrame));
+      copyFileSync(join(framesDir, `frame-${String(idx).padStart(4, '0')}.png`), posterPath);
+      poster = { path: posterPath };
+    }
+
+    let webp = null;
+    if (!checkOnly && (includeWebp || spec.output.webp)) {
+      const webpPath = resolve(baseDir, spec.output.webp ?? spec.output.gif.replace(/\.gif$/i, '.webp'));
+      webp = encodeWebp({ framesDir, fps: spec.fps, width: spec.output.width, outPath: webpPath });
+    }
+
+    let video = null;
+    if (!checkOnly && (includeVideo || spec.output.video)) {
+      const videoPath = resolve(baseDir, spec.output.video ?? spec.output.gif.replace(/\.gif$/i, '.mp4'));
+      video = await encodeLaunchVideo({
+        framesDir,
+        fps: spec.fps,
+        outPath: videoPath,
+        title: spec.output.videoTitle,
+        subtitle: spec.output.videoSubtitle,
+      });
+    }
+
+    const readmePath = typeof updateReadme === 'string' ? resolve(updateReadme) : resolve(baseDir, 'README.md');
+    const markdown = buildMarkdownSnippet({ gifPath, posterPath: poster?.path ?? null, alt: spec.name, readmePath });
+    if (!checkOnly && typeof updateReadme === 'string') {
+      updateReadmeBlock(readmePath, markdown);
+    }
+
+    return { ok: true, mode: checkOnly ? 'check' : 'record', frames: frameCount, gif, poster, webp, video, markdown };
+  } finally {
+    rmSync(framesDir, { recursive: true, force: true });
+    if (checkOut) rmSync(checkOut, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+    console.log(USAGE);
+    return;
+  }
+  if (args.includes('--version') || args.includes('-v')) {
+    console.log(VERSION);
+    return;
+  }
+
+  const { command, positionals, flags } = parseArgs(args);
+
+  if (command === 'init') {
+    const outPath = resolve(typeof flags.out === 'string' ? flags.out : 'replay.json');
+    if (existsSync(outPath)) throw new Error(`Refusing to overwrite existing file: ${outPath}`);
+    const template = {
+      name: 'my-app demo',
+      url: 'http://127.0.0.1:3000',
+      viewport: { width: 1080, height: 680 },
+      fps: 10,
+      cursor: true,
+      output: {
+        gif: 'assets/demo.gif',
+        poster: 'assets/cover.png',
+        width: 820,
+        maxBytes: '500KB',
+        autoFit: true,
+      },
+      steps: [
+        { action: 'assertVisible', selector: 'main' },
+        { action: 'caption', text: '1. Start with the real product' },
+        { action: 'capture', frames: 12 },
+      ],
+    };
+    writeFileSync(outPath, JSON.stringify(template, null, 2) + '\n', 'utf8');
+    console.log(`Created ${outPath}`);
+    return;
+  }
+
+  if (command === 'demo') {
+    const specPath = resolve(import.meta.dirname, '..', 'examples', 'demo.replay.json');
+    const result = await runSpec(specPath, { includeVideo: Boolean(flags.video) });
+    console.log(`Recorded ${result.frames} frames -> ${result.gif.path} (${formatBytes(result.gif.bytes)} / budget ${formatBytes(result.gif.maxBytes)})`);
+    if (result.video) console.log(`Launch video -> ${result.video.path} (${formatBytes(result.video.bytes)})`);
+    return;
+  }
+
+  if (command === 'record' || command === 'check') {
+    const specPath = positionals[0];
+    if (!specPath) throw new Error(`${command} requires a <spec.json> path.`);
+    const result = await runSpec(specPath, {
+      checkOnly: command === 'check',
+      strict: Boolean(flags.strict),
+      includeVideo: Boolean(flags.video),
+      includeWebp: Boolean(flags.webp),
+      updateReadme: flags['update-readme'] ?? null,
+    });
+    if (flags.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(`PASS  ${result.mode} · ${result.frames} frames`);
+      console.log(`  GIF   : ${result.gif.path} (${formatBytes(result.gif.bytes)} / ${formatBytes(result.gif.maxBytes)})`);
+      if (result.poster) console.log(`  Poster: ${result.poster.path}`);
+      if (result.webp) console.log(`  WebP  : ${result.webp.path} (${formatBytes(result.webp.bytes)})`);
+      if (result.video) console.log(`  MP4   : ${result.video.path} (${formatBytes(result.video.bytes)})`);
+    }
+    return;
+  }
+
+  throw new Error(`Unknown command: ${command}\n\n${USAGE}`);
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = error?.code === 'DRIFT_ERROR' || error?.code === 'BUDGET_EXCEEDED' ? 1 : 2;
+});

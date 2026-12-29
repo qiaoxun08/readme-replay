@@ -1,0 +1,53 @@
+{
+  "name": "readme-replay",
+  "version": "0.1.0",
+  "description": "Deterministic virtual-clock Playwright demo recorder with auto-byte-budget GIF, poster PNG, optional launch MP4, CI drift gate, and Agent Skill.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "readme-replay": "./bin/readme-replay.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.1"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "assets",
+    "SKILL.md",
+    "README.md",
+    "README_CN.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "demo": "node bin/readme-replay.mjs demo",
+    "check": "npm test"
+  },
+  "keywords": [
+    "playwright",
+    "ffmpeg",
+    "gif",
+    "readme",
+    "demo",
+    "launch-video",
+    "ci",
+    "cli",
+    "agent-skill"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qiaoxun08/readme-replay.git"
+  },
+  "homepage": "https://github.com/qiaoxun08/readme-replay",
+  "bugs": {
+    "url": "https://github.com/qiaoxun08/readme-replay/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
