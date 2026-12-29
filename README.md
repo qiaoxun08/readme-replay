@@ -25,10 +25,10 @@ Requires **Node.js 22+** and **FFmpeg**.
 
 ```bash
 # Record any local dev server or HTML file without writing a config first
-npx github:qiaoxun08/readme-replay http://localhost:3000 --out ./assets --click "#demo-btn"
+npx readme-replay http://localhost:3000 --out ./assets --click "#demo-btn"
 
 # Or run the bundled demo (writes demo.gif, cover.png, and launch.mp4 to ./readme-replay-demo)
-npx github:qiaoxun08/readme-replay demo --video
+npx readme-replay demo --video
 ```
 
 ## Keep demos honest in CI
@@ -108,4 +108,4 @@ Run `npm test` to verify spec validation, drift errors, README block updates, an
 
 [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![CI](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/readme-replay.svg)](https://www.npmjs.com/package/readme-replay) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

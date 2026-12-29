@@ -25,10 +25,10 @@
 
 ```bash
 # 不先写配置文件，直接录任意本地开发服务或 HTML 文件
-npx github:qiaoxun08/readme-replay http://localhost:3000 --out ./assets --click "#demo-btn"
+npx readme-replay http://localhost:3000 --out ./assets --click "#demo-btn"
 
 # 或者试跑自带示例（产物写入 ./readme-replay-demo）
-npx github:qiaoxun08/readme-replay demo --video
+npx readme-replay demo --video
 ```
 
 ## 在 CI 里防演示失效
@@ -108,4 +108,4 @@ node bin/readme-replay.mjs check replay.json --strict
 
 [架构](ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [更新记录](CHANGELOG.md) · [MIT](LICENSE)
 
-[![CI](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/readme-replay/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/readme-replay.svg)](https://www.npmjs.com/package/readme-replay) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

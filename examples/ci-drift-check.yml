@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm install --no-save github:qiaoxun08/readme-replay
+      - run: npm install --no-save readme-replay
       - run: npx playwright install --with-deps chromium
       - name: Verify demo script and GIF size budget
         run: node node_modules/readme-replay/bin/readme-replay.mjs check examples/demo.replay.json --strict

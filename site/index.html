@@ -412,9 +412,9 @@
       const videoFlag = document.getElementById('spec-video').checked ? ' --video' : '';
       if (activeTab === 'spec') return JSON.stringify(buildSpec(), null, 2);
       if (activeTab === 'cmd') {
-        return `# Record assets and update README markers\nnpx github:qiaoxun08/readme-replay record replay.json${videoFlag}${strictFlag} --update-readme README.md\n\n# Verify in CI without modifying repo files\nnpx github:qiaoxun08/readme-replay check replay.json --strict`;
+        return `# Record assets and update README markers\nnpx readme-replay record replay.json${videoFlag}${strictFlag} --update-readme README.md\n\n# Verify in CI without modifying repo files\nnpx readme-replay check replay.json --strict`;
       }
-      return `name: Demo Drift Gate\non: [pull_request]\njobs:\n  check-demo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: sudo apt-get update && sudo apt-get install -y ffmpeg\n      - run: npx github:qiaoxun08/readme-replay check replay.json --strict`;
+      return `name: Demo Drift Gate\non: [pull_request]\njobs:\n  check-demo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: sudo apt-get update && sudo apt-get install -y ffmpeg\n      - run: npx readme-replay check replay.json --strict`;
     }
 
     function renderSteps() {
