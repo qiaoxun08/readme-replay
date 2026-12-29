@@ -1,6 +1,6 @@
-[![readme-replay — 用虚拟时钟确定性录制网页 README 动图、封面图与宣传视频](assets/banner.png)](https://qiaoxun08.github.io/readme-replay/)
+[![readme-replay — 用虚拟时钟确定性录制网页 README 动图、封面图与宣传视频](assets/banner.png)](https://demo.xunqiao.xyz/readme-replay/?lang=zh)
 
-[在线配置器](https://qiaoxun08.github.io/readme-replay/) · [快速开始](#快速开始) · [在 CI 里防演示失效](#在-ci-里防演示失效) · [CI 示例](examples/ci-drift-check.yml) · [Agent Skill](SKILL.md) · [English](README.md)
+[在线配置器](https://demo.xunqiao.xyz/readme-replay/?lang=zh)（[GitHub Pages 海外备用](https://qiaoxun08.github.io/readme-replay/)） · [快速开始](#快速开始) · [在 CI 里防演示失效](#在-ci-里防演示失效) · [CI 示例](examples/ci-drift-check.yml) · [Agent Skill](SKILL.md) · [更多项目](https://xunqiao.xyz/projects) · [English](README.md)
 
 用 Playwright 虚拟时钟确定性地录制网页 README 动图、封面图和可选宣传 MP4。按钮改名或 GIF 超出体积预算时，CI 直接退出码 `1` 并报出具体失效的步骤。
 
