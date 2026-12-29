@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>readme-replay · Replay Studio</title>
+  <style>
+    :root {
+      --bg: #faf9f7;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #d6d3cb;
+      --accent: #be123c;
+      --accent-soft: #fff1f2;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --code-bg: #0d1117;
+      --code-ink: #e6edf3;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      appearance: none;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: var(--ink); text-decoration: none; }
+    .btn-primary { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 64px; }
+    .kicker {
+      font: 700 12px/1.2 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 4.4vw, 3.1rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+    }
+    .lead { max-width: 66ch; color: var(--muted); font-size: 1.06rem; margin: 0 0 22px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 28px;
+      min-width: 0;
+      scroll-margin-top: 120px;
+    }
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    .media-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffffff;
+      min-width: 0;
+    }
+    .media-bar {
+      padding: 10px 14px;
+      background: #f8f7f4;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font: 600 13px/1.3 ui-monospace, Menlo, monospace;
+    }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .media-card img, .media-card video { display: block; width: 100%; height: auto; }
+    .builder-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .builder-grid > *, .row-2 > *, .media-grid > * { min-width: 0; max-width: 100%; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }
+    label { font-size: 14px; font-weight: 600; color: var(--ink); }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+    }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .check-line { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
+    .step-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .step-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #faf9f7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font: 13px/1.4 ui-monospace, Menlo, monospace;
+      overflow-wrap: anywhere;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    pre {
+      margin: 0;
+      max-width: 100%;
+      padding: 16px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .drift-img { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--line); }
+    footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 860px) {
+      .media-grid, .builder-grid, .row-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .panel { scroll-margin-top: 176px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>readme-replay</a>
+      <div class="nav-actions">
+        <a class="btn" href="#builder" data-i18n="navBuilder">Spec builder</a>
+        <a class="btn" href="https://github.com/qiaoxun08/readme-replay">GitHub ↗</a>
+        <button class="btn" id="lang-btn" type="button" aria-label="Switch language">中文</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="kicker" data-i18n="kicker">Deterministic Demo Recording</div>
+    <h1 data-i18n="title">Build your replay.json &amp; CI drift gate.</h1>
+    <p class="lead" data-i18n="lead">Play the real recorded GIF and launch MP4 below, then configure your own replay manifest and copy the GitHub Actions workflow in one click.</p>
+
+    <section class="panel" aria-labelledby="outputs-heading">
+      <h2 id="outputs-heading" style="margin:0 0 14px;font-size:1.25rem;" data-i18n="outputsHeading">Real recorded outputs</h2>
+      <div class="media-grid">
+        <div class="media-card">
+          <div class="media-bar"><span>assets/demo.gif</span><span class="pill">155.5 KB / 500 KB</span></div>
+          <img src="./assets/demo.gif" alt="Recorded demo GIF using Playwright virtual clock and cursor ripple">
+        </div>
+        <div class="media-card">
+          <div class="media-bar"><span>assets/launch.mp4</span><span class="pill">112.1 KB · H.264</span></div>
+          <video controls muted playsinline poster="./assets/cover.png" preload="metadata">
+            <source src="./assets/launch.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+    </section>
+
+    <section id="builder" class="panel" aria-labelledby="builder-heading">
+      <h2 id="builder-heading" style="margin:0 0 16px;font-size:1.25rem;" data-i18n="builderHeading">Interactive replay.json builder</h2>
+      <div class="builder-grid">
+        <div>
+          <div class="field">
+            <label for="spec-name" data-i18n="lblName">Demo name</label>
+            <input id="spec-name" type="text" value="my-app demo">
+          </div>
+          <div class="field">
+            <label for="spec-url" data-i18n="lblUrl">Target URL or HTML file</label>
+            <input id="spec-url" type="text" value="http://127.0.0.1:3000">
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="spec-vp" data-i18n="lblVp">Viewport</label>
+              <select id="spec-vp">
+                <option value="1080x680">1080 × 680 (Desktop)</option>
+                <option value="980x580">980 × 580 (Compact)</option>
+                <option value="390x844">390 × 844 (Mobile)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="spec-budget" data-i18n="lblBudget">GIF byte budget</label>
+              <select id="spec-budget">
+                <option value="300KB">300KB</option>
+                <option value="500KB" selected>500KB</option>
+                <option value="1MB">1MB</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="spec-fps" data-i18n="lblFps">FPS</label>
+              <input id="spec-fps" type="number" min="4" max="24" value="10">
+            </div>
+            <div class="field">
+              <label for="spec-width" data-i18n="lblWidth">Output GIF width (px)</label>
+              <input id="spec-width" type="number" min="320" max="1280" value="820">
+            </div>
+          </div>
+          <label class="check-line"><input id="spec-video" type="checkbox" checked> <span data-i18n="lblVideo">Include launch.mp4 with Playwright title card</span></label>
+          <label class="check-line"><input id="spec-strict" type="checkbox"> <span data-i18n="lblStrict">Strict mode (fail instead of auto-shrinking GIF)</span></label>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="new-action" data-i18n="lblAddStep">Add step</label>
+              <select id="new-action">
+                <option value="assertVisible">assertVisible</option>
+                <option value="click">click</option>
+                <option value="caption">caption</option>
+                <option value="capture">capture</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-arg" data-i18n="lblArg">Selector / text / frames</label>
+              <input id="new-arg" type="text" value="#demo-btn">
+            </div>
+          </div>
+          <button class="btn" id="add-step-btn" type="button" data-i18n="btnAdd">+ Add step to replay</button>
+          <div class="step-list" id="step-list"></div>
+        </div>
+
+        <div>
+          <div class="toolbar">
+            <div class="tabs" role="tablist" aria-label="Generated output">
+              <button class="btn tab" type="button" role="tab" aria-selected="true" data-tab="spec">replay.json</button>
+              <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="ci">CI YAML</button>
+              <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="cmd">CLI</button>
+            </div>
+            <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+          </div>
+          <pre id="out-code"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="drift-heading">
+      <h2 id="drift-heading" style="margin:0 0 12px;font-size:1.25rem;" data-i18n="driftHeading">Catch renamed selectors in CI</h2>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:14px;" data-i18n="driftLead">When #btn-cli gets renamed to #btn-filter-cli without updating replay.json, check exits 1 and names the exact step.</p>
+      <img class="drift-img" src="./assets/drift-terminal.png" alt="readme-replay CI drift failure compared to strict pass output">
+    </section>
+  </main>
+
+  <footer>
+    <span>readme-replay · MIT License · Requires Node 22+ &amp; FFmpeg</span>
+    <a href="https://github.com/qiaoxun08/readme-replay/blob/main/examples/ci-drift-check.yml">examples/ci-drift-check.yml ↗</a>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        navBuilder: 'Spec builder',
+        kicker: 'Deterministic Demo Recording',
+        title: 'Build your replay.json & CI drift gate.',
+        lead: 'Play the real recorded GIF and launch MP4 below, then configure your own replay manifest and copy the GitHub Actions workflow in one click.',
+        outputsHeading: 'Real recorded outputs',
+        builderHeading: 'Interactive replay.json builder',
+        lblName: 'Demo name',
+        lblUrl: 'Target URL or HTML file',
+        lblVp: 'Viewport',
+        lblBudget: 'GIF byte budget',
+        lblFps: 'FPS',
+        lblWidth: 'Output GIF width (px)',
+        lblVideo: 'Include launch.mp4 with Playwright title card',
+        lblStrict: 'Strict mode (fail instead of auto-shrinking GIF)',
+        lblAddStep: 'Add step',
+        lblArg: 'Selector / text / frames',
+        btnAdd: '+ Add step to replay',
+        copy: 'Copy',
+        copied: 'Copied',
+        driftHeading: 'Catch renamed selectors in CI',
+        driftLead: 'When #btn-cli gets renamed to #btn-filter-cli without updating replay.json, check exits 1 and names the exact step.',
+        langBtn: '中文',
+        remove: 'Remove'
+      },
+      zh: {
+        navBuilder: '在线配置',
+        kicker: '确定性演示录制',
+        title: '可视化生成 replay.json 与 CI 防失效门禁。',
+        lead: '直接播放仓库真实录制的 GIF 与宣传 MP4，配置参数与步骤后一键复制清单和 GitHub Actions 工作流。',
+        outputsHeading: '真实录制产物',
+        builderHeading: '交互式 replay.json 配置器',
+        lblName: '演示名称',
+        lblUrl: '目标网址或本地 HTML',
+        lblVp: '视口尺寸',
+        lblBudget: 'GIF 体积预算',
+        lblFps: '帧率 FPS',
+        lblWidth: '导出 GIF 宽度（px）',
+        lblVideo: '同步生成带 Playwright 片头卡的 launch.mp4',
+        lblStrict: '严格模式（超预算直接报错而非自动压缩）',
+        lblAddStep: '添加步骤',
+        lblArg: '选择器 / 字幕 / 帧数',
+        btnAdd: '+ 添加到步骤列表',
+        copy: '复制',
+        copied: '已复制',
+        driftHeading: '在 CI 里拦下按钮改名与演示失效',
+        driftLead: '把 #btn-cli 改成 #btn-filter-cli 却没更新 replay.json 时，check 会退出码 1 并报出第几步失效。',
+        langBtn: 'EN',
+        remove: '删除'
+      }
+    };
+
+    let lang = 'en';
+    let activeTab = 'spec';
+    const steps = [
+      { action: 'assertVisible', selector: 'main' },
+      { action: 'caption', text: 'Deterministic virtual clock' },
+      { action: 'capture', frames: 8 }
+    ];
+
+    function buildSpec() {
+      const [width, height] = document.getElementById('spec-vp').value.split('x').map(Number);
+      const includeVideo = document.getElementById('spec-video').checked;
+      const strict = document.getElementById('spec-strict').checked;
+      const name = document.getElementById('spec-name').value.trim() || 'my-app demo';
+      const output = {
+        gif: 'assets/demo.gif',
+        poster: 'assets/cover.png',
+        ...(includeVideo ? { video: 'assets/launch.mp4' } : {}),
+        width: Number(document.getElementById('spec-width').value) || 820,
+        maxBytes: document.getElementById('spec-budget').value,
+        autoFit: !strict
+      };
+      return {
+        name,
+        url: document.getElementById('spec-url').value.trim() || 'http://127.0.0.1:3000',
+        viewport: { width, height },
+        fps: Math.max(1, Math.min(30, Number(document.getElementById('spec-fps').value) || 10)),
+        cursor: true,
+        output,
+        steps
+      };
+    }
+
+    function currentCode() {
+      const strictFlag = document.getElementById('spec-strict').checked ? ' --strict' : '';
+      const videoFlag = document.getElementById('spec-video').checked ? ' --video' : '';
+      if (activeTab === 'spec') return JSON.stringify(buildSpec(), null, 2);
+      if (activeTab === 'cmd') {
+        return `# Record assets and update README markers\nnpx github:qiaoxun08/readme-replay record replay.json${videoFlag}${strictFlag} --update-readme README.md\n\n# Verify in CI without modifying repo files\nnpx github:qiaoxun08/readme-replay check replay.json --strict`;
+      }
+      return `name: Demo Drift Gate\non: [pull_request]\njobs:\n  check-demo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: sudo apt-get update && sudo apt-get install -y ffmpeg\n      - run: npx github:qiaoxun08/readme-replay check replay.json --strict`;
+    }
+
+    function renderSteps() {
+      const el = document.getElementById('step-list');
+      el.innerHTML = '';
+      steps.forEach((s, i) => {
+        const row = document.createElement('div');
+        row.className = 'step-item';
+        const span = document.createElement('span');
+        span.textContent = `${i + 1}. ${JSON.stringify(s)}`;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn';
+        rm.style.minHeight = '32px';
+        rm.style.padding = '4px 10px';
+        rm.textContent = I18N[lang].remove;
+        rm.disabled = steps.length <= 1;
+        rm.addEventListener('click', () => {
+          steps.splice(i, 1);
+          renderAll();
+        });
+        row.append(span, rm);
+        el.appendChild(row);
+      });
+    }
+
+    function renderAll() {
+      renderSteps();
+      document.getElementById('out-code').textContent = currentCode();
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.dataset.tab === activeTab));
+      });
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = dict[el.dataset.i18n];
+      });
+      document.getElementById('lang-btn').textContent = dict.langBtn;
+      renderAll();
+    }
+
+    ['spec-name', 'spec-url', 'spec-vp', 'spec-budget', 'spec-fps', 'spec-width', 'spec-video', 'spec-strict']
+      .forEach((id) => document.getElementById(id).addEventListener('input', renderAll));
+
+    document.getElementById('add-step-btn').addEventListener('click', () => {
+      const action = document.getElementById('new-action').value;
+      const arg = document.getElementById('new-arg').value.trim();
+      if (action === 'capture') steps.push({ action, frames: Math.max(1, Number(arg) || 8) });
+      else if (action === 'caption') steps.push({ action, text: arg || 'Step caption' });
+      else steps.push({ action, selector: arg || 'main' });
+      renderAll();
+    });
+
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.addEventListener('click', () => {
+        activeTab = t.dataset.tab;
+        renderAll();
+      });
+    });
+
+    document.getElementById('lang-btn').addEventListener('click', () => {
+      lang = lang === 'en' ? 'zh' : 'en';
+      applyLang();
+    });
+
+    document.getElementById('copy-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('copy-btn');
+      try { await navigator.clipboard.writeText(currentCode()); } catch {}
+      btn.textContent = I18N[lang].copied;
+      setTimeout(() => { btn.textContent = I18N[lang].copy; }, 1400);
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>

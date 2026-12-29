@@ -1,6 +1,6 @@
-[![readme-replay — Virtual-clock Playwright demos, byte budgets and CI drift gates](assets/banner.png)](#quick-start)
+[![readme-replay — Virtual-clock Playwright demos, byte budgets and CI drift gates](assets/banner.png)](https://qiaoxun08.github.io/readme-replay/)
 
-[Quick start](#quick-start) · [CI drift gate](#keep-demos-honest-in-ci) · [CI workflow](examples/ci-drift-check.yml) · [Agent Skill](SKILL.md) · [简体中文](README_CN.md)
+[Interactive studio](https://qiaoxun08.github.io/readme-replay/) · [Quick start](#quick-start) · [CI drift gate](#keep-demos-honest-in-ci) · [CI workflow](examples/ci-drift-check.yml) · [Agent Skill](SKILL.md) · [简体中文](README_CN.md)
 
 Record a web app's README GIF, poster PNG, and optional launch MP4 from a deterministic Playwright virtual clock. When a button gets renamed or the GIF exceeds your byte budget, CI exits `1` and names the exact step that drifted.
 
