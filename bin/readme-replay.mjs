@@ -13,18 +13,19 @@ const USAGE = `readme-replay v${VERSION}
 Deterministic virtual-clock Playwright demo recorder with GIF size budgets & optional launch MP4.
 
 Usage:
+  readme-replay <url-or-html> [--out ./readme-replay-out] [--click <sel>]... [--caption <text>]
+                              [--width 820] [--max-size 500KB] [--fps 10] [--video] [--webp] [--json]
   readme-replay record <spec.json> [--strict] [--video] [--webp] [--update-readme README.md] [--json]
   readme-replay check <spec.json> [--strict] [--json]
+  readme-replay demo [--out ./readme-replay-demo] [--video]
   readme-replay init [--out replay.json]
-  readme-replay demo [--video]
   readme-replay --help | --version
 `;
 
 function parseArgs(argv) {
-  const command = argv[0];
   const positionals = [];
   const flags = {};
-  for (let i = 1; i < argv.length; i += 1) {
+  for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) {
       positionals.push(token);
@@ -34,20 +35,24 @@ function parseArgs(argv) {
     const next = argv[i + 1];
     if (next === undefined || next.startsWith('--')) {
       flags[key] = true;
-    } else {
+    } else if (flags[key] === undefined) {
       flags[key] = next;
+      i += 1;
+    } else {
+      flags[key] = Array.isArray(flags[key]) ? [...flags[key], next] : [flags[key], next];
       i += 1;
     }
   }
-  return { command, positionals, flags };
+  return { command: positionals[0], positionals, flags };
 }
 
-async function runSpec(specPath, { checkOnly = false, strict = false, includeVideo = false, includeWebp = false, updateReadme = null }) {
-  const absSpec = resolve(specPath);
-  const baseDir = dirname(absSpec);
-  const spec = validateSpec(JSON.parse(readFileSync(absSpec, 'utf8')));
-  if (strict) spec.output.autoFit = false;
+function asArray(val) {
+  if (val === undefined || val === true) return [];
+  return Array.isArray(val) ? val : [val];
+}
 
+async function runSpecObject(spec, { baseDir, checkOnly = false, strict = false, includeVideo = false, includeWebp = false, updateReadme = null }) {
+  if (strict) spec.output.autoFit = false;
   const framesDir = mkdtempSync(join(tmpdir(), 'readme-replay-frames-'));
   const checkOut = checkOnly ? mkdtempSync(join(tmpdir(), 'readme-replay-check-')) : null;
   try {
@@ -102,6 +107,45 @@ async function runSpec(specPath, { checkOnly = false, strict = false, includeVid
   }
 }
 
+function buildZeroConfigSpec(target, flags) {
+  const outDir = resolve(typeof flags.out === 'string' ? flags.out : './readme-replay-out');
+  const clicks = asArray(flags.click);
+  const steps = [];
+  if (typeof flags.caption === 'string') {
+    steps.push({ action: 'caption', text: flags.caption });
+  }
+  steps.push({ action: 'capture', frames: 8 });
+  if (clicks.length > 0) {
+    for (const selector of clicks) {
+      steps.push({ action: 'click', selector });
+      steps.push({ action: 'capture', frames: 10 });
+    }
+  } else {
+    steps.push({ action: 'scroll', top: 360 });
+    steps.push({ action: 'capture', frames: 10 });
+    steps.push({ action: 'scroll', top: 0 });
+    steps.push({ action: 'capture', frames: 8 });
+  }
+  return validateSpec({
+    name: typeof flags.name === 'string' ? flags.name : 'demo',
+    url: /^https?:\/\//i.test(target) || /^file:\/\//i.test(target) ? target : resolve(target),
+    viewport: { width: 1080, height: 680 },
+    fps: Number(flags.fps ?? 10),
+    cursor: clicks.length > 0,
+    posterFrame: 1,
+    output: {
+      gif: join(outDir, 'demo.gif'),
+      poster: join(outDir, 'cover.png'),
+      video: flags.video ? join(outDir, 'launch.mp4') : null,
+      width: Number(flags.width ?? 820),
+      maxBytes: typeof flags['max-size'] === 'string' ? flags['max-size'] : '500KB',
+      autoFit: !flags.strict,
+      videoTitle: typeof flags.name === 'string' ? flags.name : null,
+    },
+    steps,
+  });
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -144,16 +188,31 @@ async function main() {
 
   if (command === 'demo') {
     const specPath = resolve(import.meta.dirname, '..', 'examples', 'demo.replay.json');
-    const result = await runSpec(specPath, { includeVideo: Boolean(flags.video) });
+    const baseDir = dirname(specPath);
+    const outDir = resolve(typeof flags.out === 'string' ? flags.out : './readme-replay-demo');
+    const raw = JSON.parse(readFileSync(specPath, 'utf8'));
+    raw.output = {
+      ...raw.output,
+      gif: join(outDir, 'demo.gif'),
+      poster: join(outDir, 'cover.png'),
+      video: flags.video ? join(outDir, 'launch.mp4') : null,
+    };
+    const spec = validateSpec(raw);
+    const result = await runSpecObject(spec, { baseDir, includeVideo: Boolean(flags.video) });
     console.log(`Recorded ${result.frames} frames -> ${result.gif.path} (${formatBytes(result.gif.bytes)} / budget ${formatBytes(result.gif.maxBytes)})`);
+    console.log(`Poster -> ${result.poster.path}`);
     if (result.video) console.log(`Launch video -> ${result.video.path} (${formatBytes(result.video.bytes)})`);
+    console.log(`\nMarkdown:\n${result.markdown}`);
     return;
   }
 
   if (command === 'record' || command === 'check') {
-    const specPath = positionals[0];
+    const specPath = positionals[1];
     if (!specPath) throw new Error(`${command} requires a <spec.json> path.`);
-    const result = await runSpec(specPath, {
+    const absSpec = resolve(specPath);
+    const spec = validateSpec(JSON.parse(readFileSync(absSpec, 'utf8')));
+    const result = await runSpecObject(spec, {
+      baseDir: dirname(absSpec),
       checkOnly: command === 'check',
       strict: Boolean(flags.strict),
       includeVideo: Boolean(flags.video),
@@ -172,7 +231,28 @@ async function main() {
     return;
   }
 
-  throw new Error(`Unknown command: ${command}\n\n${USAGE}`);
+  // Zero-config mode: readme-replay <url-or-html> [flags]
+  if (/^https?:\/\//i.test(command) || /^file:\/\//i.test(command) || existsSync(resolve(command))) {
+    const spec = buildZeroConfigSpec(command, flags);
+    const result = await runSpecObject(spec, {
+      baseDir: process.cwd(),
+      strict: Boolean(flags.strict),
+      includeVideo: Boolean(flags.video),
+      includeWebp: Boolean(flags.webp),
+    });
+    if (flags.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(`PASS  zero-config · ${result.frames} frames`);
+      console.log(`  GIF   : ${result.gif.path} (${formatBytes(result.gif.bytes)} / ${formatBytes(result.gif.maxBytes)})`);
+      if (result.poster) console.log(`  Poster: ${result.poster.path}`);
+      if (result.video) console.log(`  MP4   : ${result.video.path} (${formatBytes(result.video.bytes)})`);
+      console.log(`\nMarkdown:\n${result.markdown}`);
+    }
+    return;
+  }
+
+  throw new Error(`Unknown command or target: ${command}\n\n${USAGE}`);
 }
 
 main().catch((error) => {

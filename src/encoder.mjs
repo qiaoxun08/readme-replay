@@ -12,7 +12,18 @@ const FIT_LADDER = [
   { scaleFactor: 0.6, maxColors: 48 },
 ];
 
+export function assertFfmpegAvailable() {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+  } catch {
+    throw new Error(
+      'FFmpeg not found on PATH. Install it via "brew install ffmpeg" (macOS) or "sudo apt-get install ffmpeg" (Ubuntu/Debian).',
+    );
+  }
+}
+
 export function encodeGifWithBudget({ framesDir, fps, width, outPath, maxBytes, autoFit = true }) {
+  assertFfmpegAvailable();
   mkdirSync(dirname(outPath), { recursive: true });
   const inputPattern = join(framesDir, 'frame-%04d.png');
   const attempts = autoFit ? FIT_LADDER : [FIT_LADDER[0]];
