@@ -1,0 +1,19 @@
+name: README Demo Drift Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm install --no-save github:qiaoxun08/readme-replay
+      - run: npx playwright install --with-deps chromium
+      - name: Verify demo script and GIF size budget
+        run: node node_modules/readme-replay/bin/readme-replay.mjs check examples/demo.replay.json --strict

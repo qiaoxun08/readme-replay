@@ -54,6 +54,17 @@ function resolveTarget(urlOrFile, baseDir, serverUrl) {
  * Generates a clean PNG title card using Playwright (portable across macOS/Linux CI
  * without relying on FFmpeg's libfreetype/drawtext fonts).
  */
+async function safeScreenshot(page, options) {
+  try {
+    return await page.screenshot(options);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (!/Unable to capture screenshot|Target crashed/i.test(msg)) throw error;
+    await new Promise((r) => setTimeout(r, 80));
+    return page.screenshot(options);
+  }
+}
+
 export async function renderTitleCard({ title, subtitle, width, height, outPath }) {
   const playwright = await loadPlaywright();
   const browser = await launchBrowser(playwright);
@@ -74,8 +85,9 @@ export async function renderTitleCard({ title, subtitle, width, height, outPath 
         <body><div class="card"><div class="title">${safeTitle}</div>${safeSub ? `<div class="sub">${safeSub}</div>` : ''}</div></body>
       </html>`;
     await page.goto(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts?.ready).catch(() => {});
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await page.screenshot({ path: outPath, animations: 'disabled' });
+    await safeScreenshot(page, { path: outPath, animations: 'disabled' });
   } finally {
     await browser.close();
   }
@@ -90,7 +102,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
   const stepMs = Math.round(1000 / spec.fps);
   const captureFrame = async (page) => {
     const filename = `frame-${String(frameCount).padStart(4, '0')}.png`;
-    await page.screenshot({ path: join(framesDir, filename) });
+    await safeScreenshot(page, { path: join(framesDir, filename) });
     frameCount += 1;
   };
 
@@ -116,6 +128,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
     if (spec.url) {
       const target = resolveTarget(spec.url, baseDir, staticSrv?.url);
       await page.goto(target, { waitUntil: 'load' });
+      await page.evaluate(() => document.fonts?.ready).catch(() => {});
       await page.clock.runFor(400);
       await installOverlay(page, { showCursor: spec.cursor });
     }
@@ -126,6 +139,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
           case 'goto': {
             const target = resolveTarget(step.url ?? spec.url, baseDir, staticSrv?.url);
             await page.goto(target, { waitUntil: step.waitUntil ?? 'load' });
+            await page.evaluate(() => document.fonts?.ready).catch(() => {});
             await page.clock.runFor(300);
             await installOverlay(page, { showCursor: spec.cursor });
             break;
