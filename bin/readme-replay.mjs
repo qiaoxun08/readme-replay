@@ -1,23 +1,21 @@
 #!/usr/bin/env node
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { encodeGifWithBudget, encodeLaunchVideo, encodeWebp } from '../src/encoder.mjs';
 import { buildMarkdownSnippet, updateReadmeBlock } from '../src/markdown.mjs';
+import { resolveConfinedPath } from '../src/paths.mjs';
 import { recordReplay } from '../src/recorder.mjs';
 import { formatBytes } from '../src/size.mjs';
 import { validateSpec } from '../src/spec.mjs';
 
 function resolveOutputPath(baseDir, rawPath, label) {
-  if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${label} path must be a non-empty string.`);
-  if (isAbsolute(rawPath)) throw new Error(`${label} path must be relative to the project directory.`);
-  const target = resolve(baseDir, rawPath);
-  const rel = relative(resolve(baseDir), target);
-  if (!rel || rel === '..' || rel.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`)) {
-    throw new Error(`${label} path escapes the project directory: ${rawPath}`);
+  try {
+    return resolveConfinedPath(baseDir, rawPath).fullPath;
+  } catch (error) {
+    throw new Error(`${label} path rejected: ${error instanceof Error ? error.message : String(error)}`);
   }
-  return target;
 }
 
 const VERSION = '0.1.0';

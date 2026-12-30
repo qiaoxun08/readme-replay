@@ -144,7 +144,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir, a
 
   try {
     if (spec.serveDir) {
-      staticSrv = await startStaticServer(resolveConfinedPath(baseDir, spec.serveDir).fullPath);
+      staticSrv = await startStaticServer(resolveConfinedPath(baseDir, spec.serveDir, { allowRoot: true }).fullPath);
     }
 
     const playwright = await loadPlaywright();

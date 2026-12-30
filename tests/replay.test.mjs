@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeGifWithBudget, encodeLaunchVideo } from '../src/encoder.mjs';
 import { buildMarkdownSnippet, END_MARKER, START_MARKER, updateReadmeBlock } from '../src/markdown.mjs';
+import { resolveConfinedPath } from '../src/paths.mjs';
 import { recordReplay, resolveTarget } from '../src/recorder.mjs';
 import { formatBytes, parseByteSize } from '../src/size.mjs';
 import { BudgetExceededError, ReplayDriftError, validateSpec } from '../src/spec.mjs';
@@ -37,6 +38,26 @@ test('target resolution blocks remote hosts and local path escapes', () => {
   assert.throws(() => resolveTarget('https://example.org/', DEMO_DIR), /not allowed/);
   assert.equal(resolveTarget('https://127.0.0.1:3000/', DEMO_DIR), 'https://127.0.0.1:3000/');
   assert.throws(() => resolveTarget('../outside.html', DEMO_DIR), /Parent traversal/);
+});
+
+test('resolveConfinedPath handles root-level outputs, serveDir ".", and symlink escapes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rr-paths-'));
+  try {
+    const root = join(dir, 'root');
+    const outside = join(dir, 'outside');
+    mkdirSync(root, { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(outside, join(root, 'out-link'));
+    symlinkSync(join(outside, 'missing.gif'), join(root, 'dangling.gif'));
+
+    assert.equal(resolveConfinedPath(root, 'new-output.gif').normalized, 'new-output.gif');
+    assert.ok(resolveConfinedPath(root, 'new-output.gif').fullPath.endsWith('new-output.gif'));
+    assert.equal(resolveConfinedPath(root, '.', { allowRoot: true }).normalized, '');
+    assert.throws(() => resolveConfinedPath(root, 'out-link/escape.gif'), /Symlink escapes/);
+    assert.throws(() => resolveConfinedPath(root, 'dangling.gif'), /Dangling symlink/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('validateSpec rejects unknown actions and missing selectors', () => {
