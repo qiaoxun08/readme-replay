@@ -1,8 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { renderTitleCard } from './recorder.mjs';
 import { BudgetExceededError } from './spec.mjs';
+
+function assertFrameSequence(framesDir) {
+  const names = readdirSync(framesDir).filter(name => /^frame-\d{4}\.png$/.test(name)).sort();
+  if (!names.length) throw new Error(`No frame sequence found in ${framesDir}`);
+  names.forEach((name, index) => {
+    if (name !== `frame-${String(index).padStart(4, '0')}.png`) {
+      throw new Error(`Frame sequence is not contiguous in ${framesDir}: ${name}`);
+    }
+  });
+}
 
 const FIT_LADDER = [
   { scaleFactor: 1.0, maxColors: 192 },
@@ -24,6 +34,7 @@ export function assertFfmpegAvailable() {
 
 export function encodeGifWithBudget({ framesDir, fps, width, outPath, maxBytes, autoFit = true }) {
   assertFfmpegAvailable();
+  assertFrameSequence(framesDir);
   mkdirSync(dirname(outPath), { recursive: true });
   const inputPattern = join(framesDir, 'frame-%04d.png');
   const attempts = autoFit ? FIT_LADDER : [FIT_LADDER[0]];
@@ -59,6 +70,7 @@ export function encodeGifWithBudget({ framesDir, fps, width, outPath, maxBytes, 
 }
 
 export function encodeWebp({ framesDir, fps, width, outPath }) {
+  assertFrameSequence(framesDir);
   mkdirSync(dirname(outPath), { recursive: true });
   const evenW = Math.max(320, Math.round(width / 2) * 2);
   execFileSync(
@@ -89,6 +101,7 @@ export async function encodeLaunchVideo({
   videoWidth = 1280,
   videoHeight = 720,
 }) {
+  assertFrameSequence(framesDir);
   mkdirSync(dirname(outPath), { recursive: true });
   const inputPattern = join(framesDir, 'frame-%04d.png');
 

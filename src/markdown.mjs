@@ -8,12 +8,31 @@ function toPosix(fromFile, targetFile) {
   return relative(resolve(fromFile, '..'), resolve(targetFile)).split(sep).join('/');
 }
 
+function escapeAlt(value) {
+  return String(value)
+    .replaceAll('\\', '\\\\')
+    .replaceAll('[', '&#91;')
+    .replaceAll(']', '&#93;')
+    .replaceAll('`', '&#96;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('\r', ' ')
+    .replaceAll('\n', ' ');
+}
+
+function escapeComment(value) {
+  return String(value)
+    .replaceAll('--', '-\u2010')
+    .replaceAll('>', '&gt;')
+    .replaceAll('<', '&lt;');
+}
+
 export function buildMarkdownSnippet({ gifPath, posterPath, alt = 'Interactive demo', readmePath = resolve('README.md') }) {
   const gifRel = toPosix(readmePath, gifPath);
   const posterRel = posterPath ? toPosix(readmePath, posterPath) : null;
-  const img = `![${alt}](${gifRel})`;
+  const img = `![${escapeAlt(alt)}](${gifRel})`;
   if (!posterRel) return img;
-  return `${img}\n\n<!-- Poster frame: ${posterRel} -->`;
+  return `${img}\n\n<!-- Poster frame: ${escapeComment(posterRel)} -->`;
 }
 
 export function updateReadmeBlock(readmePath, snippet) {

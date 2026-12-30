@@ -1,7 +1,8 @@
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { extname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolveConfinedPath } from './paths.mjs';
 import { installOverlay } from './cursor-overlay.mjs';
 import { launchBrowser, loadPlaywright } from './playwright-loader.mjs';
 import { ReplayDriftError } from './spec.mjs';
@@ -23,9 +24,24 @@ function startStaticServer(rootDir) {
   const absRoot = resolve(rootDir);
   return new Promise((res, rej) => {
     const server = createServer((req, reply) => {
-      const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = resolve(absRoot, '.' + (reqPath.endsWith('/') ? reqPath + 'index.html' : reqPath));
-      if (!safePath.startsWith(absRoot) || !existsSync(safePath) || !statSync(safePath).isFile()) {
+      let reqPath;
+      try {
+        reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      } catch {
+        reply.writeHead(400);
+        reply.end('Bad request');
+        return;
+      }
+      const relativeRequest = reqPath.endsWith('/') ? `${reqPath}index.html` : reqPath;
+      let safePath;
+      try {
+        safePath = resolveConfinedPath(absRoot, relativeRequest.replace(/^\/+/, '')).fullPath;
+      } catch {
+        reply.writeHead(404);
+        reply.end('Not found');
+        return;
+      }
+      if (!existsSync(safePath) || !statSync(safePath).isFile()) {
         reply.writeHead(404);
         reply.end('Not found');
         return;
@@ -41,13 +57,32 @@ function startStaticServer(rootDir) {
   });
 }
 
-function resolveTarget(urlOrFile, baseDir, serverUrl) {
+export function resolveTarget(urlOrFile, baseDir, serverUrl, allowHosts = []) {
   if (!urlOrFile) return serverUrl;
-  if (/^https?:\/\//i.test(urlOrFile) || /^file:\/\//i.test(urlOrFile)) return urlOrFile;
-  if (serverUrl) return new URL(urlOrFile.replace(/^\//, ''), serverUrl).href;
-  const abs = resolve(baseDir, urlOrFile);
-  if (!existsSync(abs)) throw new Error(`Target file not found: ${abs}`);
-  return pathToFileURL(abs).href;
+  if (/^https?:\/\//i.test(urlOrFile)) {
+    const target = new URL(urlOrFile);
+    const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+    const allowed = new Set(allowHosts.map(String));
+    if (!localHosts.has(target.hostname) && !allowed.has(target.hostname) && !allowed.has(target.origin)) {
+      throw new Error(`Remote target host is not allowed: ${target.hostname}`);
+    }
+    return target.href;
+  }
+  if (/^file:\/\//i.test(urlOrFile)) {
+    const abs = fileURLToPath(urlOrFile);
+    const rel = relative(resolve(baseDir), abs);
+    resolveConfinedPath(baseDir, rel);
+    return pathToFileURL(abs).href;
+  }
+  if (serverUrl) {
+    const target = new URL(urlOrFile.replace(/^\/+/, ''), serverUrl);
+    if (target.origin !== new URL(serverUrl).origin) throw new Error('Relative target escaped the local static server.');
+    return target.href;
+  }
+  const rel = relative(resolve(baseDir), resolve(baseDir, urlOrFile));
+  const safe = resolveConfinedPath(baseDir, rel);
+  if (!existsSync(safe.fullPath)) throw new Error(`Target file not found: ${safe.fullPath}`);
+  return pathToFileURL(safe.fullPath).href;
 }
 
 /**
@@ -93,7 +128,8 @@ export async function renderTitleCard({ title, subtitle, width, height, outPath 
   }
 }
 
-export async function recordReplay(spec, { baseDir = process.cwd(), framesDir }) {
+export async function recordReplay(spec, { baseDir = process.cwd(), framesDir, allowHosts = [] }) {
+  if (existsSync(framesDir) && readdirSync(framesDir).length > 0) throw new Error(`Frames directory must be empty: ${framesDir}`);
   mkdirSync(framesDir, { recursive: true });
   let staticSrv = null;
   let browser = null;
@@ -108,7 +144,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
 
   try {
     if (spec.serveDir) {
-      staticSrv = await startStaticServer(resolve(baseDir, spec.serveDir));
+      staticSrv = await startStaticServer(resolveConfinedPath(baseDir, spec.serveDir).fullPath);
     }
 
     const playwright = await loadPlaywright();
@@ -126,7 +162,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
     await page.clock.pauseAt(new Date(startMs + 2000));
 
     if (spec.url) {
-      const target = resolveTarget(spec.url, baseDir, staticSrv?.url);
+      const target = resolveTarget(spec.url, baseDir, staticSrv?.url, allowHosts);
       await page.goto(target, { waitUntil: 'load' });
       await page.evaluate(() => document.fonts?.ready).catch(() => {});
       await page.clock.runFor(400);
@@ -137,7 +173,7 @@ export async function recordReplay(spec, { baseDir = process.cwd(), framesDir })
       try {
         switch (step.action) {
           case 'goto': {
-            const target = resolveTarget(step.url ?? spec.url, baseDir, staticSrv?.url);
+            const target = resolveTarget(step.url ?? spec.url, baseDir, staticSrv?.url, allowHosts);
             await page.goto(target, { waitUntil: step.waitUntil ?? 'load' });
             await page.evaluate(() => document.fonts?.ready).catch(() => {});
             await page.clock.runFor(300);

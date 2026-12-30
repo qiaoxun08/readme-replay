@@ -54,11 +54,27 @@ export function validateSpec(raw) {
     webp: raw.output?.webp ?? null,
     video: raw.output?.video ?? null,
     width: Number(raw.output?.width ?? 820),
-    maxBytes: parseByteSize(raw.output?.maxBytes ?? '500KB'),
+    maxBytes: (() => {
+      try {
+        return parseByteSize(raw.output?.maxBytes ?? '500KB');
+      } catch (error) {
+        throw new Error(`Invalid output.maxBytes: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })(),
     autoFit: raw.output?.autoFit !== false,
     videoTitle: raw.output?.videoTitle ?? raw.name ?? null,
     videoSubtitle: raw.output?.videoSubtitle ?? null,
   };
+
+  if (!Number.isFinite(output.width) || output.width < 320 || output.width > 7680) {
+    throw new Error('Output width must be a finite number between 320 and 7680.');
+  }
+  if (!Number.isFinite(output.maxBytes) || output.maxBytes <= 0) {
+    throw new Error('Output maxBytes must be a positive finite byte budget.');
+  }
+  if (!Number.isInteger(raw.posterFrame ?? 0) || Number(raw.posterFrame ?? 0) < 0) {
+    throw new Error('posterFrame must be a non-negative integer.');
+  }
 
   for (const [idx, step] of raw.steps.entries()) {
     if (!step || typeof step !== 'object' || !VALID_ACTIONS.has(step.action)) {
@@ -78,7 +94,7 @@ export function validateSpec(raw) {
     serveDir: raw.serveDir ?? null,
     clockStart: raw.clockStart ?? '2026-01-01T12:00:00Z',
     cursor: raw.cursor !== false,
-    posterFrame: raw.posterFrame ?? 0,
+    posterFrame: Number(raw.posterFrame ?? 0),
     viewport,
     fps,
     output,

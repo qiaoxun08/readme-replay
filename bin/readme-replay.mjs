@@ -1,12 +1,24 @@
 #!/usr/bin/env node
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { encodeGifWithBudget, encodeLaunchVideo, encodeWebp } from '../src/encoder.mjs';
 import { buildMarkdownSnippet, updateReadmeBlock } from '../src/markdown.mjs';
 import { recordReplay } from '../src/recorder.mjs';
 import { formatBytes } from '../src/size.mjs';
 import { validateSpec } from '../src/spec.mjs';
+
+function resolveOutputPath(baseDir, rawPath, label) {
+  if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${label} path must be a non-empty string.`);
+  if (isAbsolute(rawPath)) throw new Error(`${label} path must be relative to the project directory.`);
+  const target = resolve(baseDir, rawPath);
+  const rel = relative(resolve(baseDir), target);
+  if (!rel || rel === '..' || rel.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`)) {
+    throw new Error(`${label} path escapes the project directory: ${rawPath}`);
+  }
+  return target;
+}
 
 const VERSION = '0.1.0';
 const USAGE = `readme-replay v${VERSION}
@@ -15,7 +27,7 @@ Deterministic virtual-clock Playwright demo recorder with GIF size budgets & opt
 Usage:
   readme-replay <url-or-html> [--out ./readme-replay-out] [--click <sel>]... [--caption <text>]
                               [--width 820] [--max-size 500KB] [--fps 10] [--video] [--webp] [--json]
-  readme-replay record <spec.json> [--strict] [--video] [--webp] [--update-readme README.md] [--json]
+  readme-replay record <spec.json> [--strict] [--video] [--webp] [--update-readme README.md] [--allow-host host] [--json]
   readme-replay check <spec.json> [--strict] [--json]
   readme-replay demo [--out ./readme-replay-demo] [--video]
   readme-replay init [--out replay.json]
@@ -51,13 +63,13 @@ function asArray(val) {
   return Array.isArray(val) ? val : [val];
 }
 
-async function runSpecObject(spec, { baseDir, checkOnly = false, strict = false, includeVideo = false, includeWebp = false, updateReadme = null }) {
+async function runSpecObject(spec, { baseDir, outputBaseDir = baseDir, checkOnly = false, strict = false, includeVideo = false, includeWebp = false, updateReadme = null, allowHosts = [] }) {
   if (strict) spec.output.autoFit = false;
   const framesDir = mkdtempSync(join(tmpdir(), 'readme-replay-frames-'));
   const checkOut = checkOnly ? mkdtempSync(join(tmpdir(), 'readme-replay-check-')) : null;
   try {
-    const { frameCount } = await recordReplay(spec, { baseDir, framesDir });
-    const gifPath = checkOnly ? join(checkOut, 'demo.gif') : resolve(baseDir, spec.output.gif);
+    const { frameCount } = await recordReplay(spec, { baseDir, framesDir, allowHosts });
+    const gifPath = checkOnly ? join(checkOut, 'demo.gif') : resolveOutputPath(outputBaseDir, spec.output.gif, 'GIF');
     const gif = encodeGifWithBudget({
       framesDir,
       fps: spec.fps,
@@ -69,7 +81,7 @@ async function runSpecObject(spec, { baseDir, checkOnly = false, strict = false,
 
     let poster = null;
     if (!checkOnly && spec.output.poster) {
-      const posterPath = resolve(baseDir, spec.output.poster);
+      const posterPath = resolveOutputPath(outputBaseDir, spec.output.poster, 'Poster');
       mkdirSync(dirname(posterPath), { recursive: true });
       const idx = Math.max(0, Math.min(frameCount - 1, spec.posterFrame));
       copyFileSync(join(framesDir, `frame-${String(idx).padStart(4, '0')}.png`), posterPath);
@@ -78,13 +90,13 @@ async function runSpecObject(spec, { baseDir, checkOnly = false, strict = false,
 
     let webp = null;
     if (!checkOnly && (includeWebp || spec.output.webp)) {
-      const webpPath = resolve(baseDir, spec.output.webp ?? spec.output.gif.replace(/\.gif$/i, '.webp'));
+      const webpPath = resolveOutputPath(outputBaseDir, spec.output.webp ?? spec.output.gif.replace(/\.gif$/i, '.webp'), 'WebP');
       webp = encodeWebp({ framesDir, fps: spec.fps, width: spec.output.width, outPath: webpPath });
     }
 
     let video = null;
     if (!checkOnly && (includeVideo || spec.output.video)) {
-      const videoPath = resolve(baseDir, spec.output.video ?? spec.output.gif.replace(/\.gif$/i, '.mp4'));
+      const videoPath = resolveOutputPath(outputBaseDir, spec.output.video ?? spec.output.gif.replace(/\.gif$/i, '.mp4'), 'Video');
       video = await encodeLaunchVideo({
         framesDir,
         fps: spec.fps,
@@ -94,7 +106,7 @@ async function runSpecObject(spec, { baseDir, checkOnly = false, strict = false,
       });
     }
 
-    const readmePath = typeof updateReadme === 'string' ? resolve(updateReadme) : resolve(baseDir, 'README.md');
+    const readmePath = typeof updateReadme === 'string' ? resolveOutputPath(baseDir, updateReadme, 'README') : resolve(baseDir, 'README.md');
     const markdown = buildMarkdownSnippet({ gifPath, posterPath: poster?.path ?? null, alt: spec.name, readmePath });
     if (!checkOnly && typeof updateReadme === 'string') {
       updateReadmeBlock(readmePath, markdown);
@@ -134,9 +146,9 @@ function buildZeroConfigSpec(target, flags) {
     cursor: clicks.length > 0,
     posterFrame: 1,
     output: {
-      gif: join(outDir, 'demo.gif'),
-      poster: join(outDir, 'cover.png'),
-      video: flags.video ? join(outDir, 'launch.mp4') : null,
+      gif: 'demo.gif',
+      poster: 'cover.png',
+      video: flags.video ? 'launch.mp4' : null,
       width: Number(flags.width ?? 820),
       maxBytes: typeof flags['max-size'] === 'string' ? flags['max-size'] : '500KB',
       autoFit: !flags.strict,
@@ -193,12 +205,12 @@ async function main() {
     const raw = JSON.parse(readFileSync(specPath, 'utf8'));
     raw.output = {
       ...raw.output,
-      gif: join(outDir, 'demo.gif'),
-      poster: join(outDir, 'cover.png'),
-      video: flags.video ? join(outDir, 'launch.mp4') : null,
+      gif: 'demo.gif',
+      poster: 'cover.png',
+      video: flags.video ? 'launch.mp4' : null,
     };
     const spec = validateSpec(raw);
-    const result = await runSpecObject(spec, { baseDir, includeVideo: Boolean(flags.video) });
+    const result = await runSpecObject(spec, { baseDir, outputBaseDir: outDir, includeVideo: Boolean(flags.video) });
     console.log(`Recorded ${result.frames} frames -> ${result.gif.path} (${formatBytes(result.gif.bytes)} / budget ${formatBytes(result.gif.maxBytes)})`);
     console.log(`Poster -> ${result.poster.path}`);
     if (result.video) console.log(`Launch video -> ${result.video.path} (${formatBytes(result.video.bytes)})`);
@@ -218,6 +230,7 @@ async function main() {
       includeVideo: Boolean(flags.video),
       includeWebp: Boolean(flags.webp),
       updateReadme: flags['update-readme'] ?? null,
+      allowHosts: asArray(flags['allow-host']),
     });
     if (flags.json) {
       console.log(JSON.stringify(result, null, 2));
@@ -236,6 +249,8 @@ async function main() {
     const spec = buildZeroConfigSpec(command, flags);
     const result = await runSpecObject(spec, {
       baseDir: process.cwd(),
+      outputBaseDir: resolve(typeof flags.out === 'string' ? flags.out : './readme-replay-out'),
+      allowHosts: asArray(flags['allow-host']),
       strict: Boolean(flags.strict),
       includeVideo: Boolean(flags.video),
       includeWebp: Boolean(flags.webp),

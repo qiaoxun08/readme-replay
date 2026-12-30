@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeGifWithBudget, encodeLaunchVideo } from '../src/encoder.mjs';
 import { buildMarkdownSnippet, END_MARKER, START_MARKER, updateReadmeBlock } from '../src/markdown.mjs';
-import { recordReplay } from '../src/recorder.mjs';
+import { recordReplay, resolveTarget } from '../src/recorder.mjs';
 import { formatBytes, parseByteSize } from '../src/size.mjs';
 import { BudgetExceededError, ReplayDriftError, validateSpec } from '../src/spec.mjs';
 
@@ -25,10 +25,36 @@ test('parseByteSize and formatBytes handle units accurately', () => {
   assert.throws(() => parseByteSize('bogus'));
 });
 
+test('size and spec validation reject ambiguous or unbounded values', () => {
+  assert.throws(() => parseByteSize('0'), /Invalid byte size/);
+  assert.throws(() => parseByteSize('1.2.3'), /Invalid byte size format/);
+  assert.throws(() => validateSpec({ steps: [{ action: 'capture', frames: 1 }], output: { width: Number.NaN } }), /Output width/);
+  assert.throws(() => validateSpec({ steps: [{ action: 'capture', frames: 1 }], output: { maxBytes: '0' } }), /maxBytes/);
+  assert.throws(() => validateSpec({ steps: [{ action: 'capture', frames: 1 }], posterFrame: 1.5 }), /posterFrame/);
+});
+
+test('target resolution blocks remote hosts and local path escapes', () => {
+  assert.throws(() => resolveTarget('https://example.org/', DEMO_DIR), /not allowed/);
+  assert.equal(resolveTarget('https://127.0.0.1:3000/', DEMO_DIR), 'https://127.0.0.1:3000/');
+  assert.throws(() => resolveTarget('../outside.html', DEMO_DIR), /Parent traversal/);
+});
+
 test('validateSpec rejects unknown actions and missing selectors', () => {
   assert.throws(() => validateSpec({ steps: [] }));
   assert.throws(() => validateSpec({ steps: [{ action: 'nope' }] }));
   assert.throws(() => validateSpec({ steps: [{ action: 'click' }] }));
+});
+
+test('markdown snippets escape hostile alt text and comments', () => {
+  const markdown = buildMarkdownSnippet({
+    gifPath: join('/tmp', 'demo.gif'),
+    posterPath: join('/tmp', 'cover.png'),
+    alt: 'demo](evil) `-->',
+    readmePath: join('/tmp', 'README.md'),
+  });
+  assert.doesNotMatch(markdown, /!\[[^\]]*\]\(evil/);
+  assert.match(markdown, /--&gt;/);
+  assert.equal(markdown.match(/-->/g)?.length, 1);
 });
 
 test('updateReadmeBlock replaces content strictly between markers', () => {
@@ -46,6 +72,19 @@ test('updateReadmeBlock replaces content strictly between markers', () => {
     assert.match(updated, /Footer/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('recordReplay refuses a stale frames directory', async () => {
+  const framesDir = mkdtempSync(join(tmpdir(), 'rr-stale-'));
+  try {
+    writeFileSync(join(framesDir, 'frame-9999.png'), 'stale');
+    await assert.rejects(
+      () => recordReplay(validateSpec({ steps: [{ action: 'capture', frames: 1 }] }), { baseDir: DEMO_DIR, framesDir }),
+      /must be empty/,
+    );
+  } finally {
+    rmSync(framesDir, { recursive: true, force: true });
   }
 });
 
