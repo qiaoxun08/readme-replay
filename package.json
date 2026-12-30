@@ -1,6 +1,6 @@
 {
   "name": "readme-replay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic virtual-clock Playwright demo recorder with auto-byte-budget GIF, poster PNG, optional launch MP4, CI drift gate, and Agent Skill.",
   "type": "module",
   "license": "MIT",

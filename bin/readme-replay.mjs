@@ -18,7 +18,7 @@ function resolveOutputPath(baseDir, rawPath, label) {
   }
 }
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const USAGE = `readme-replay v${VERSION}
 Deterministic virtual-clock Playwright demo recorder with GIF size budgets & optional launch MP4.
 
